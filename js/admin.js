@@ -1,13 +1,12 @@
 /**
  * Hotel The Blue Moon - Staff Operations Hub Logic (admin.js)
- * Pure HTML5, CSS3, Bootstrap 5 & Vanilla JavaScript (ES6) + Supabase Cloud SQL
+ * Pure HTML5, CSS3, Bootstrap 5 & Vanilla JavaScript (ES6) + PHP/MySQL Backend
  */
 
-import { supabaseClient, escapeHtml, getColomboTodayISO } from './supabaseClient.js';
+import { apiRequest, escapeHtml, getColomboTodayISO, setCsrfToken } from './api.js';
 
 const adminState = {
   staffUser: null,
-  sessionToken: null,
   selectedPosition: null,
   activeTab: 'room-rack',
   managerSubSection: 'staff',
@@ -71,10 +70,6 @@ function initLiveClock() {
   updateTime();
   setInterval(updateTime, 1000);
 }
-
-// =============================================================================
-// 1. POSITION SELECTION & SERVER-VERIFIED SESSION AUTHENTICATION
-// =============================================================================
 
 window.selectStaffPosition = function(position) {
   adminState.selectedPosition = position;
@@ -145,18 +140,17 @@ async function handleLoginSubmit(e) {
   if (errorAlert) errorAlert.classList.add('d-none');
 
   try {
-    if (!supabaseClient) {
-      throw new Error("Supabase client is not available.");
-    }
-
-    const { data, error } = await supabaseClient.rpc('authenticate_staff_member', {
-      p_username: username,
-      p_password: password,
-      p_position: adminState.selectedPosition || null
+    const { ok, data } = await apiRequest('api/auth.php?action=login', {
+      method: 'POST',
+      body: {
+        username,
+        password,
+        position: adminState.selectedPosition || ''
+      }
     });
 
-    if (error || !data || !data.success || !data.session_token) {
-      const msg = data?.error || error?.message || 'Invalid username or password.';
+    if (!ok || !data || !data.success || !data.user) {
+      const msg = data?.error || 'Invalid username or password.';
       if (errorAlert) {
         errorAlert.textContent = msg;
         errorAlert.classList.remove('d-none');
@@ -168,20 +162,19 @@ async function handleLoginSubmit(e) {
       return;
     }
 
-    adminState.staffUser = data;
-    adminState.sessionToken = data.session_token;
-    sessionStorage.setItem('blue_moon_staff', JSON.stringify(data));
+    if (data.csrf_token) setCsrfToken(data.csrf_token);
+    adminState.staffUser = data.user;
 
     if (submitBtn) {
       submitBtn.disabled = false;
       submitBtn.textContent = `SIGN IN AS ${(adminState.selectedPosition || 'STAFF').toUpperCase()}`;
     }
     showDashboardView();
-    showToast(`Welcome back, ${data.name}!`);
+    showToast(`Welcome back, ${data.user.name}!`);
   } catch (err) {
     console.error("Login exception:", err);
     if (errorAlert) {
-      errorAlert.textContent = err.message || 'Authentication error. Please try again.';
+      errorAlert.textContent = 'Authentication service unreachable. Please ensure Apache/PHP and MySQL are running in XAMPP.';
       errorAlert.classList.remove('d-none');
     }
     if (submitBtn) {
@@ -192,20 +185,15 @@ async function handleLoginSubmit(e) {
 }
 
 window.handleStaffLogout = async function() {
-  const token = adminState.sessionToken;
-  sessionStorage.removeItem('blue_moon_staff');
+  try {
+    await apiRequest('api/auth.php?action=logout', { method: 'POST', body: {} });
+  } catch {
+    // Proceed cleanly
+  }
+
   adminState.staffUser = null;
-  adminState.sessionToken = null;
   adminState.selectedPosition = null;
   adminState.dashboardData = { stats: {}, rooms: [], bookings: [], invoices: [], logins: [], staff: [], customers: [], pricing: [] };
-
-  if (supabaseClient && token) {
-    try {
-      await supabaseClient.rpc('logout_staff_member', { p_session_token: token });
-    } catch {
-      // Ignore network errors during logout cleanup
-    }
-  }
 
   const submitBtn = document.getElementById('login-submit-btn');
   if (submitBtn) {
@@ -217,10 +205,6 @@ window.handleStaffLogout = async function() {
   document.getElementById('admin-auth-view')?.classList.remove('d-none');
   window.resetPositionSelection();
 };
-
-// =============================================================================
-// 2. DASHBOARD VIEW & ROLE-BASED NAVIGATION SETUP
-// =============================================================================
 
 function getCurrentRoleFlags() {
   const user = adminState.staffUser || {};
@@ -368,51 +352,39 @@ window.switchAdminTab = function(tabId) {
   if (window.lucide) window.lucide.createIcons();
 };
 
-// =============================================================================
-// 3. DATA LOADING & LIVE SYNCHRONIZATION
-// =============================================================================
-
 window.loadDashboardData = async function() {
-  if (!supabaseClient || !adminState.sessionToken) return;
-
   try {
-    const { data, error } = await supabaseClient.rpc('get_staff_dashboard_data', {
-      p_session_token: adminState.sessionToken
-    });
-    if (error) {
-      if (String(error.message || '').toLowerCase().includes('session') || String(error.message || '').toLowerCase().includes('authentication')) {
-        showToast("Session expired. Please sign in again.");
-        window.handleStaffLogout();
-        return;
-      }
-      console.error("Error loading dashboard data:", error);
-      showToast("Could not sync latest dashboard data.");
+    const { ok, status, data } = await apiRequest('api/staff/dashboard.php');
+    if (status === 401) {
+      window.handleStaffLogout();
+      return;
+    }
+    if (!ok || !data || !data.success) {
+      showToast(data?.error || "Could not sync latest dashboard data.");
       return;
     }
 
-    if (data && data.success) {
-      adminState.dashboardData = {
-        stats: Array.isArray(data.stats) ? (data.stats[0] || {}) : (data.stats || {}),
-        rooms: data.rooms || [],
-        bookings: data.bookings || [],
-        invoices: data.invoices || [],
-        logins: data.logins || [],
-        staff: data.staff || [],
-        customers: data.customers || [],
-        pricing: data.pricing || []
-      };
+    adminState.dashboardData = {
+      stats: Array.isArray(data.stats) ? (data.stats[0] || {}) : (data.stats || {}),
+      rooms: data.rooms || [],
+      bookings: data.bookings || [],
+      invoices: data.invoices || [],
+      logins: data.logins || [],
+      staff: data.staff || [],
+      customers: data.customers || [],
+      pricing: data.pricing || []
+    };
 
-      renderMetrics(adminState.dashboardData.stats);
-      renderRoomRack(adminState.dashboardData.rooms);
-      renderBookings(adminState.dashboardData.bookings);
-      renderHousekeepingQueue(adminState.dashboardData.rooms);
-      renderInvoices(adminState.dashboardData.invoices);
-      renderStaffAndLogins(adminState.dashboardData.staff, adminState.dashboardData.logins);
-      renderSalaries(adminState.dashboardData.staff);
-      renderPricingTable(adminState.dashboardData.pricing);
-      renderCustomers(adminState.dashboardData.customers);
-      if (window.lucide) window.lucide.createIcons();
-    }
+    renderMetrics(adminState.dashboardData.stats);
+    renderRoomRack(adminState.dashboardData.rooms);
+    renderBookings(adminState.dashboardData.bookings);
+    renderHousekeepingQueue(adminState.dashboardData.rooms);
+    renderInvoices(adminState.dashboardData.invoices);
+    renderStaffAndLogins(adminState.dashboardData.staff, adminState.dashboardData.logins);
+    renderSalaries(adminState.dashboardData.staff);
+    renderPricingTable(adminState.dashboardData.pricing);
+    renderCustomers(adminState.dashboardData.customers);
+    if (window.lucide) window.lucide.createIcons();
   } catch (err) {
     console.error("Dashboard fetch error:", err);
   }
@@ -493,10 +465,6 @@ window.toggleRevenuePrivacy = function() {
     renderMetrics(adminState.dashboardData.stats);
   }
 };
-
-// =============================================================================
-// 4. ROOM RACK & LIVE CHECKOUT (Strict Role Privileges)
-// =============================================================================
 
 window.filterRoomRack = function(filter) {
   adminState.roomFilter = filter;
@@ -733,15 +701,13 @@ function renderRoomRack(rooms) {
 }
 
 window.setRoomStatusLive = async function(roomNo, status) {
-  if (!supabaseClient || !adminState.sessionToken) return;
   try {
-    const { data, error } = await supabaseClient.rpc('set_room_status', {
-      p_session_token: adminState.sessionToken,
-      p_room_no: roomNo,
-      p_status: status
+    const { ok, data } = await apiRequest('api/staff/rooms.php', {
+      method: 'POST',
+      body: { room_no: roomNo, status }
     });
-    if (error || !data?.success) {
-      alert("Could not update room status: " + (data?.error || error?.message || 'Access denied'));
+    if (!ok || !data?.success) {
+      alert("Could not update room status: " + (data?.error || 'Server error'));
       return;
     }
     showToast(`Room ${roomNo} status set to "${status}".`);
@@ -750,10 +716,6 @@ window.setRoomStatusLive = async function(roomNo, status) {
     console.error("Room status update error:", err);
   }
 };
-
-// =============================================================================
-// 5. HOUSEKEEPING QUEUE
-// =============================================================================
 
 function renderHousekeepingQueue(rooms) {
   const container = document.getElementById('housekeeping-queue-grid');
@@ -839,10 +801,6 @@ function renderHousekeepingQueue(rooms) {
     `;
   }).join('');
 }
-
-// =============================================================================
-// 6. RESERVATION LEDGER & EMAIL CONFIRMATION DISPATCH
-// =============================================================================
 
 function renderBookings(bookings) {
   const tbody = document.getElementById('bookings-table-body');
@@ -982,7 +940,7 @@ Warm regards,
 Front Desk & Reservations Concierge
 Hotel The Blue Moon Resort & Spa
 2855 Beach Side Rd, Unawatuna, Galle, Southern Province, Sri Lanka
-Tel: +94 717 224 755 | Web: https://hotel-the-blue-moon-web.vercel.app`;
+Tel: +94 717 224 755`;
 
   adminState.currentEmailData = {
     to: booking.guest_email || 'guest@example.com',
@@ -1030,8 +988,6 @@ window.copyEmailContent = function() {
 };
 
 window.handleStayAction = async function(bookingId, newStatus) {
-  if (!supabaseClient || !adminState.sessionToken) return;
-
   const actionLabels = {
     'confirmed': 'Confirm Reservation',
     'checked_in': 'Check-In Guest & Hand Over Key',
@@ -1043,14 +999,17 @@ window.handleStayAction = async function(bookingId, newStatus) {
   if (!confirm(`Are you sure you want to execute: ${actionName}?`)) return;
 
   try {
-    const { data, error } = await supabaseClient.rpc('update_stay_status', {
-      p_session_token: adminState.sessionToken,
-      p_booking_id: bookingId,
-      p_new_status: newStatus
+    const { ok, data } = await apiRequest('api/staff/bookings.php', {
+      method: 'POST',
+      body: {
+        action: 'update_status',
+        booking_id: bookingId,
+        new_status: newStatus
+      }
     });
 
-    if (error || !data?.success) {
-      alert("Could not update status: " + (data?.error || error?.message || 'Error'));
+    if (!ok || !data?.success) {
+      alert("Could not update status: " + (data?.error || 'Server error'));
       return;
     }
 
@@ -1065,10 +1024,6 @@ window.handleStayAction = async function(bookingId, newStatus) {
     console.error("Stay action error:", err);
   }
 };
-
-// =============================================================================
-// 7. FRONT-DESK WALK-IN BOOKINGS
-// =============================================================================
 
 window.openWalkinModal = function() {
   const roomSelect = document.getElementById('walkin-room');
@@ -1150,7 +1105,6 @@ window.calculateWalkinTariff = function() {
 
 async function handleWalkinSubmit(e) {
   e.preventDefault();
-  if (!supabaseClient || !adminState.sessionToken) return;
 
   const name = document.getElementById('walkin-name')?.value?.trim();
   const nic = document.getElementById('walkin-nic')?.value?.trim();
@@ -1174,21 +1128,24 @@ async function handleWalkinSubmit(e) {
   }
 
   try {
-    const { data, error } = await supabaseClient.rpc('create_walkin_booking', {
-      p_session_token: adminState.sessionToken,
-      p_name: name,
-      p_national_id: nic,
-      p_address: address,
-      p_email: email,
-      p_phone: phone,
-      p_room_no: roomNo,
-      p_check_in: checkIn,
-      p_check_out: checkOut,
-      p_period: period
+    const { ok, data } = await apiRequest('api/staff/bookings.php', {
+      method: 'POST',
+      body: {
+        action: 'walkin',
+        name,
+        national_id: nic,
+        address,
+        email,
+        phone,
+        room_no: roomNo,
+        check_in: checkIn,
+        check_out: checkOut,
+        period
+      }
     });
 
-    if (error || !data || !data.success) {
-      alert("Could not create walk-in booking: " + (data?.error || error?.message || 'Database error'));
+    if (!ok || !data || !data.success) {
+      alert("Could not create walk-in booking: " + (data?.error || 'Database error'));
       if (submitBtn) {
         submitBtn.disabled = false;
         submitBtn.textContent = 'Confirm Check-in & Bill';
@@ -1220,26 +1177,23 @@ async function handleWalkinSubmit(e) {
   }
 }
 
-// =============================================================================
-// 8. EXECUTIVE REPORTING & CSV EXPORT
-// =============================================================================
-
 window.triggerMonthlyReport = async function(year, month) {
-  if (!supabaseClient || !adminState.sessionToken) return;
-
   const now = new Date();
   const targetYear = year || now.getFullYear();
   const targetMonth = month || (now.getMonth() + 1);
 
   try {
-    const { data, error } = await supabaseClient.rpc('generate_monthly_report', {
-      p_session_token: adminState.sessionToken,
-      p_year: targetYear,
-      p_month: targetMonth
+    const { ok, data } = await apiRequest('api/staff/manager.php', {
+      method: 'POST',
+      body: {
+        action: 'monthly_report',
+        year: targetYear,
+        month: targetMonth
+      }
     });
 
-    if (error || !data || !data.success) {
-      alert("Could not generate monthly report: " + (error?.message || 'Database error'));
+    if (!ok || !data || !data.success) {
+      alert("Could not generate monthly report: " + (data?.error || 'Database error'));
       return;
     }
 
@@ -1309,10 +1263,6 @@ window.exportLedgerCSV = function() {
   showToast("Accounting ledger exported to CSV file successfully!");
 };
 
-// =============================================================================
-// 9. MANAGER EXECUTIVE SUITE (Staff, Salaries, Tariffs, Guests, Audits)
-// =============================================================================
-
 window.switchManagerSubSection = function(subId) {
   adminState.managerSubSection = subId;
   const subSections = ['staff', 'salaries', 'pricing', 'customers', 'audit'];
@@ -1340,7 +1290,7 @@ function renderStaffAndLogins(staff, logins) {
       staffTbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-4">No staff records found.</td></tr>`;
     } else {
       staffTbody.innerHTML = staff.map(emp => {
-        const isActive = emp.is_active !== false;
+        const isActive = Number(emp.is_active) !== 0 && emp.is_active !== false;
         const statusBadge = isActive
           ? `<span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>`
           : `<span class="badge bg-secondary-subtle text-secondary border">Deactivated</span>`;
@@ -1444,7 +1394,7 @@ window.openEmployeeModal = function(mode, empId) {
     idField.value = '';
     document.getElementById('employee-form')?.reset();
     if (passLabel) passLabel.textContent = 'Password *';
-    if (passHelp) passHelp.textContent = 'Min 6 characters. Blowfish salted hash.';
+    if (passHelp) passHelp.textContent = 'Min 6 characters. Bcrypt salted hash.';
     if (passInput) passInput.required = true;
   } else {
     titleElem.textContent = 'Edit Staff Member Profile';
@@ -1478,7 +1428,6 @@ window.openEmployeeModal = function(mode, empId) {
 
 window.saveEmployee = async function(e) {
   e.preventDefault();
-  if (!supabaseClient || !adminState.sessionToken) return;
 
   const mode = document.getElementById('emp-form-mode')?.value || 'add';
   const empId = parseInt(document.getElementById('emp-id')?.value, 10);
@@ -1487,7 +1436,7 @@ window.saveEmployee = async function(e) {
   const username = document.getElementById('emp-username')?.value?.trim();
   const password = document.getElementById('emp-password')?.value;
   const nic = document.getElementById('emp-nic')?.value?.trim();
-  const dob = document.getElementById('emp-dob')?.value || null;
+  const dob = document.getElementById('emp-dob')?.value || '';
   const email = document.getElementById('emp-email')?.value?.trim();
   const phone = document.getElementById('emp-phone')?.value?.trim();
   const salary = parseFloat(document.getElementById('emp-salary')?.value) || 0;
@@ -1500,40 +1449,26 @@ window.saveEmployee = async function(e) {
   }
 
   try {
-    let res;
-    if (mode === 'add') {
-      res = await supabaseClient.rpc('add_employee', {
-        p_session_token: adminState.sessionToken,
-        p_name: name,
-        p_national_id: nic,
-        p_address: address,
-        p_designation: designation,
-        p_date_of_birth: dob,
-        p_email: email,
-        p_phone: phone,
-        p_username: username,
-        p_password: password,
-        p_basic_salary: salary
-      });
-    } else {
-      res = await supabaseClient.rpc('update_employee', {
-        p_session_token: adminState.sessionToken,
-        p_employee_id: empId,
-        p_name: name,
-        p_national_id: nic,
-        p_address: address,
-        p_designation: designation,
-        p_date_of_birth: dob,
-        p_email: email,
-        p_phone: phone,
-        p_username: username,
-        p_password: password || null,
-        p_basic_salary: salary
-      });
-    }
+    const { ok, data } = await apiRequest('api/staff/manager.php', {
+      method: 'POST',
+      body: {
+        action: mode === 'add' ? 'add_employee' : 'update_employee',
+        employee_id: mode === 'edit' ? empId : undefined,
+        name,
+        designation,
+        username,
+        password: password || '',
+        national_id: nic,
+        date_of_birth: dob,
+        email,
+        phone,
+        basic_salary: salary,
+        address
+      }
+    });
 
-    if (res.error || !res.data || !res.data.success) {
-      alert("Could not save staff profile: " + (res.data?.error || res.error?.message || 'Database error'));
+    if (!ok || !data || !data.success) {
+      alert("Could not save staff profile: " + (data?.error || 'Database error'));
       if (submitBtn) {
         submitBtn.disabled = false;
         submitBtn.textContent = 'Save Staff Profile';
@@ -1564,17 +1499,16 @@ window.saveEmployee = async function(e) {
 };
 
 window.handleRemoveEmployee = async function(empId, empName) {
-  if (!supabaseClient || !adminState.sessionToken) return;
   if (!confirm(`Are you sure you want to deactivate staff member "${empName}"?\nTheir system login access will be immediately revoked.`)) return;
 
   try {
-    const { data, error } = await supabaseClient.rpc('remove_employee', {
-      p_session_token: adminState.sessionToken,
-      p_employee_id: empId
+    const { ok, data } = await apiRequest('api/staff/manager.php', {
+      method: 'POST',
+      body: { action: 'remove_employee', employee_id: empId }
     });
 
-    if (error || !data || !data.success) {
-      alert("Could not deactivate employee: " + (data?.error || error?.message || 'Error'));
+    if (!ok || !data || !data.success) {
+      alert("Could not deactivate employee: " + (data?.error || 'Error'));
       return;
     }
 
@@ -1586,15 +1520,11 @@ window.handleRemoveEmployee = async function(empId, empName) {
   }
 };
 
-// =============================================================================
-// 10. SALARY & PAYROLL ADMINISTRATION
-// =============================================================================
-
 function renderSalaries(staff) {
   const tbody = document.getElementById('salaries-table-body');
   if (!tbody) return;
 
-  const activeStaff = (staff || []).filter(e => e.is_active !== false);
+  const activeStaff = (staff || []).filter(e => Number(e.is_active) !== 0 && e.is_active !== false);
   if (activeStaff.length === 0) {
     tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No staff payroll records found.</td></tr>`;
     return;
@@ -1629,20 +1559,18 @@ window.openSalaryModal = function(empId, empName, basicSalary) {
 
 window.saveSalary = async function(e) {
   e.preventDefault();
-  if (!supabaseClient || !adminState.sessionToken) return;
 
   const empId = parseInt(document.getElementById('sal-emp-id')?.value, 10);
   const amount = parseFloat(document.getElementById('sal-amount')?.value) || 0;
 
   try {
-    const { data, error } = await supabaseClient.rpc('update_employee_salary', {
-      p_session_token: adminState.sessionToken,
-      p_employee_id: empId,
-      p_basic_salary: amount
+    const { ok, data } = await apiRequest('api/staff/manager.php', {
+      method: 'POST',
+      body: { action: 'update_salary', employee_id: empId, basic_salary: amount }
     });
 
-    if (error || !data || !data.success) {
-      alert("Could not update salary: " + (data?.error || error?.message || 'Error'));
+    if (!ok || !data || !data.success) {
+      alert("Could not update salary: " + (data?.error || 'Error'));
       return;
     }
 
@@ -1660,7 +1588,7 @@ window.saveSalary = async function(e) {
 };
 
 window.generateSalaryReport = function() {
-  const staff = (adminState.dashboardData.staff || []).filter(e => e.is_active !== false);
+  const staff = (adminState.dashboardData.staff || []).filter(e => Number(e.is_active) !== 0 && e.is_active !== false);
   const count = staff.length;
   const total = staff.reduce((acc, e) => acc + (parseFloat(e.basic_salary) || 0), 0);
   const avg = count > 0 ? Math.round(total / count) : 0;
@@ -1678,10 +1606,6 @@ window.generateSalaryReport = function() {
     bsModal.show();
   }
 };
-
-// =============================================================================
-// 11. ROOM RATES & TARIFF SCHEDULE
-// =============================================================================
 
 function renderPricingTable(pricing) {
   const tbody = document.getElementById('pricing-table-body');
@@ -1743,22 +1667,19 @@ window.openPriceModal = function(roomNo, period, currentPrice) {
 
 window.saveRoomPrice = async function(e) {
   e.preventDefault();
-  if (!supabaseClient || !adminState.sessionToken) return;
 
   const roomNo = document.getElementById('price-room-no')?.value;
   const period = document.getElementById('price-period')?.value;
   const price = parseFloat(document.getElementById('price-amount')?.value) || 0;
 
   try {
-    const { data, error } = await supabaseClient.rpc('update_room_pricing', {
-      p_session_token: adminState.sessionToken,
-      p_room_no: roomNo,
-      p_period: period,
-      p_price: price
+    const { ok, data } = await apiRequest('api/staff/manager.php', {
+      method: 'POST',
+      body: { action: 'update_pricing', room_no: roomNo, period, price }
     });
 
-    if (error || !data || !data.success) {
-      alert("Could not update pricing: " + (data?.error || error?.message || 'Error'));
+    if (!ok || !data || !data.success) {
+      alert("Could not update pricing: " + (data?.error || 'Error'));
       return;
     }
 
@@ -1774,10 +1695,6 @@ window.saveRoomPrice = async function(e) {
     alert("Error updating price.");
   }
 };
-
-// =============================================================================
-// 12. GUEST CUSTOMER DIRECTORY
-// =============================================================================
 
 function renderCustomers(customers) {
   const custTbody = document.getElementById('customers-table-body');
@@ -1854,7 +1771,6 @@ window.openCustomerModal = function(mode, custId) {
 
 window.saveCustomer = async function(e) {
   e.preventDefault();
-  if (!supabaseClient || !adminState.sessionToken) return;
 
   const formMode = document.getElementById('cust-form-mode')?.value || 'add';
   const custId = formMode === 'edit' ? parseInt(document.getElementById('cust-id')?.value, 10) : null;
@@ -1865,19 +1781,22 @@ window.saveCustomer = async function(e) {
   const address = document.getElementById('cust-address')?.value?.trim() || '';
 
   try {
-    const { data, error } = await supabaseClient.rpc('manage_customer', {
-      p_session_token: adminState.sessionToken,
-      p_action: formMode === 'edit' ? 'update' : 'add',
-      p_customer_id: custId,
-      p_name: name,
-      p_national_id: nic,
-      p_address: address,
-      p_email: email,
-      p_phone: phone
+    const { ok, data } = await apiRequest('api/staff/manager.php', {
+      method: 'POST',
+      body: {
+        action: 'manage_customer',
+        mode: formMode === 'edit' ? 'update' : 'add',
+        customer_id: custId,
+        name,
+        national_id: nic,
+        phone,
+        email,
+        address
+      }
     });
 
-    if (error || !data || !data.success) {
-      alert("Could not save customer: " + (data?.error || error?.message || 'Error'));
+    if (!ok || !data || !data.success) {
+      alert("Could not save customer: " + (data?.error || 'Error'));
       return;
     }
 
@@ -1893,10 +1812,6 @@ window.saveCustomer = async function(e) {
     alert("Error saving customer profile.");
   }
 };
-
-// =============================================================================
-// 13. INVOICES & OFFICIAL PRINTABLE RECEIPTS
-// =============================================================================
 
 function renderInvoices(invoices) {
   const tbody = document.getElementById('invoices-table-body');
@@ -1981,10 +1896,6 @@ window.openInvoiceModal = function(inv) {
   }
 };
 
-// =============================================================================
-// 14. DELEGATED EVENT HANDLERS & SERVER-VERIFIED SESSION RESTORE
-// =============================================================================
-
 function attachDelegatedHandlers() {
   document.addEventListener('click', (e) => {
     const target = e.target.closest('button');
@@ -2045,31 +1956,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('staff-login-form')?.addEventListener('submit', handleLoginSubmit);
   document.getElementById('walkin-form')?.addEventListener('submit', handleWalkinSubmit);
 
-  const savedRaw = sessionStorage.getItem('blue_moon_staff');
-  if (savedRaw && supabaseClient) {
-    try {
-      const saved = JSON.parse(savedRaw);
-      if (saved && saved.session_token) {
-        const { data: check, error } = await supabaseClient.rpc('validate_staff_session', {
-          p_session_token: saved.session_token
-        });
-        if (!error && check && check.authenticated) {
-          adminState.sessionToken = saved.session_token;
-          adminState.staffUser = {
-            ...saved,
-            employee_id: check.employee_id,
-            name: check.name,
-            designation: check.designation,
-            role: check.role
-          };
-          showDashboardView();
-        } else {
-          sessionStorage.removeItem('blue_moon_staff');
-        }
-      }
-    } catch {
-      sessionStorage.removeItem('blue_moon_staff');
+  try {
+    const { ok, data } = await apiRequest('api/auth.php');
+    if (ok && data?.csrf_token) setCsrfToken(data.csrf_token);
+    if (ok && data?.authenticated && data?.user) {
+      adminState.staffUser = data.user;
+      showDashboardView();
     }
+  } catch (err) {
+    console.warn('Could not check existing session:', err);
   }
 
   if (window.lucide) window.lucide.createIcons();
