@@ -179,9 +179,9 @@ INSERT INTO `room_pricing` (`room_no`, `period`, `price`) VALUES
 ('401', 'night', 100000.00), ('401', 'day', 150000.00);
 
 INSERT INTO `employee` (`employee_id`, `name`, `national_id`, `address`, `designation`, `date_of_birth`, `email`, `phone`, `username`, `password_hash`, `is_active`) VALUES
-(1, 'Mohomed Shakir', 'NIC-199508123456', 'Hotel The Blue Moon, Unawatuna, Galle', 'General Manager',         '1995-08-12', 'shakirvta01@gmail.com',        '+94 717 224 755', 'admin',     '$2y$10$RVEhcjMI9tOnNiqqNEvZgOc.1q7f7p57/uKa8YBYgECmO2h4YGIBq', 1),
-(2, 'Chamara Perera', 'NIC-199805654321', 'Beach Road, Unawatuna, Galle',          'Front Desk Receptionist', '1998-05-20', 'reception@bluemoonhotel.lk',    '+94 771 234 567', 'reception', '$2y$10$RB5SYN18jwl0EhwW.2zjNukZKkmFJDU.t0aG5AHdq/MnZQkjUnWsm', 1),
-(3, 'Nimal Fernando', 'NIC-199604128956', 'Matara Road, Unawatuna, Galle',         'Room Keeper',             '1996-04-12', 'housekeeping@bluemoonhotel.lk', '+94 773 456 789', 'keeper',    '$2y$10$nRwgKJkqB27vjUZv.gIYP.yFhj90.0SnGT4lPNQNa4SDRJ9LUPVme', 1);
+(1, 'Mohomed Shakir', 'NIC-199508123456', 'Hotel The Blue Moon, Unawatuna, Galle', 'General Manager',         '1995-08-12', 'shakirvta01@gmail.com',        '+94 717 224 755', 'admin',     '$2y$10$TQqHkPWA0oqUKNGToF27lOLrNpZ0y/Vuvi30jNC2TfPQmkNTVjVsi', 1),
+(2, 'Chamara Perera', 'NIC-199805654321', 'Beach Road, Unawatuna, Galle',          'Front Desk Receptionist', '1998-05-20', 'reception@bluemoonhotel.lk',    '+94 771 234 567', 'reception', '$2y$10$O.vontdrXSdWnZvUZoSzTOqITuVyVV1zUgFx963KFIwJvtoMbvXfi', 1),
+(3, 'Nimal Fernando', 'NIC-199604128956', 'Matara Road, Unawatuna, Galle',         'Room Keeper',             '1996-04-12', 'housekeeping@bluemoonhotel.lk', '+94 773 456 789', 'keeper',    '$2y$10$2dRZhQ4k5UdCYk9ECJlNVueksF7VRBMxm74.okMNPDPRnO01c9E9e', 1);
 
 INSERT INTO `salary` (`employee_id`, `basic_salary`) VALUES
 (1, 250000.00),
