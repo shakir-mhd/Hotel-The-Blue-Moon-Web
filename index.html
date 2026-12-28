@@ -17,9 +17,6 @@
 
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
-
-  <!-- Supabase JS SDK -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 
@@ -29,7 +26,7 @@
   <nav class="navbar navbar-expand-lg fixed-top navbar-custom">
     <div class="container">
       <!-- Brand Logo -->
-      <a class="navbar-brand d-flex align-items-center text-white cursor-pointer" onclick="switchTab('home')">
+      <a href="#home" class="navbar-brand d-flex align-items-center text-white cursor-pointer" onclick="switchTab('home'); return false;">
         <div class="position-relative me-2">
           <i data-lucide="moon" class="text-warning" style="width: 28px; height: 28px; transform: rotate(-12deg);"></i>
           <i data-lucide="anchor" class="text-white position-absolute bottom-0 end-0 opacity-75" style="width: 14px; height: 14px;"></i>
@@ -49,19 +46,19 @@
       <div class="collapse navbar-collapse" id="navbarContent">
         <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-4 text-center">
           <li class="nav-item">
-            <a class="nav-link nav-link-custom active" data-tab="home" onclick="switchTab('home')">HOME</a>
+            <a href="#home" class="nav-link nav-link-custom active" data-tab="home" onclick="switchTab('home'); return false;">HOME</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link nav-link-custom" data-tab="rooms" onclick="switchTab('rooms')">ROOMS</a>
+            <a href="#rooms" class="nav-link nav-link-custom" data-tab="rooms" onclick="switchTab('rooms'); return false;">ROOMS</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link nav-link-custom" data-tab="pricing" onclick="switchTab('pricing')">PRICING</a>
+            <a href="#pricing" class="nav-link nav-link-custom" data-tab="pricing" onclick="switchTab('pricing'); return false;">PRICING</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link nav-link-custom" data-tab="amenities" onclick="switchTab('amenities')">AMENITIES</a>
+            <a href="#amenities" class="nav-link nav-link-custom" data-tab="amenities" onclick="switchTab('amenities'); return false;">AMENITIES</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link nav-link-custom" data-tab="contact" onclick="switchTab('contact')">CONTACT</a>
+            <a href="#contact" class="nav-link nav-link-custom" data-tab="contact" onclick="switchTab('contact'); return false;">CONTACT</a>
           </li>
         </ul>
         <div class="d-flex justify-content-center mt-3 mt-lg-0 gap-2">
@@ -93,7 +90,7 @@
       </div>
 
       <!-- Scroll Indicator -->
-      <div class="position-absolute bottom-0 start-50 translate-middle-x mb-4 text-center animate-bounce-custom cursor-pointer" onclick="window.scrollTo({top: 600, behavior: 'smooth'})">
+      <div role="button" tabindex="0" aria-label="Scroll down to resort overview" class="position-absolute bottom-0 start-50 translate-middle-x mb-4 text-center animate-bounce-custom cursor-pointer" onclick="window.scrollTo({top: 600, behavior: 'smooth'})">
         <span class="text-white-50 uppercase tracking-widest font-sans d-block mb-1" style="font-size: 9px;">SCROLL DOWN</span>
         <div class="mx-auto rounded-pill border border-warning" style="width: 4px; height: 20px;"></div>
       </div>
@@ -265,15 +262,15 @@
           <div class="col-lg-8">
             <div class="row g-3">
               <div class="col-md-6 d-flex flex-column gap-3">
-                <div class="img-zoom-container rounded-3 shadow-sm cursor-pointer" style="height: 240px;" onclick="openLightbox(0)">
+                <div role="button" tabindex="0" aria-label="View Ocean View Loungers photo" class="img-zoom-container rounded-3 shadow-sm cursor-pointer" style="height: 240px;" onclick="openLightbox(0)">
                   <img src="images/gallery-1.jpg" class="w-100 h-100 object-fit-cover" alt="Ocean View Loungers">
                 </div>
-                <div class="img-zoom-container rounded-3 shadow-sm cursor-pointer" style="height: 240px;" onclick="openLightbox(1)">
+                <div role="button" tabindex="0" aria-label="View Resort Dining photo" class="img-zoom-container rounded-3 shadow-sm cursor-pointer" style="height: 240px;" onclick="openLightbox(1)">
                   <img src="images/gallery-2.jpg" class="w-100 h-100 object-fit-cover" alt="Resort Dining">
                 </div>
               </div>
               <div class="col-md-6">
-                <div class="img-zoom-container rounded-3 shadow-sm cursor-pointer h-100" style="min-height: 495px;" onclick="openLightbox(2)">
+                <div role="button" tabindex="0" aria-label="View Terrace Dining photo" class="img-zoom-container rounded-3 shadow-sm cursor-pointer h-100" style="min-height: 495px;" onclick="openLightbox(2)">
                   <img src="images/hero-bg.jpg" class="w-100 h-100 object-fit-cover" alt="Terrace Dining">
                 </div>
               </div>
@@ -283,17 +280,17 @@
           <div class="col-lg-4 d-flex flex-column gap-3">
             <div class="row g-3">
               <div class="col-6">
-                <div class="img-zoom-container rounded-3 shadow-sm cursor-pointer" style="height: 240px;" onclick="openLightbox(4)">
+                <div role="button" tabindex="0" aria-label="View Cliffside Terrace photo" class="img-zoom-container rounded-3 shadow-sm cursor-pointer" style="height: 240px;" onclick="openLightbox(4)">
                   <img src="images/gallery-3.jpg" class="w-100 h-100 object-fit-cover" alt="Cliffside Terrace">
                 </div>
               </div>
               <div class="col-6">
-                <div class="img-zoom-container rounded-3 shadow-sm cursor-pointer" style="height: 240px;" onclick="openLightbox(5)">
+                <div role="button" tabindex="0" aria-label="View Seaside Sanctuary photo" class="img-zoom-container rounded-3 shadow-sm cursor-pointer" style="height: 240px;" onclick="openLightbox(5)">
                   <img src="images/about-spa.jpg" class="w-100 h-100 object-fit-cover" alt="Seaside Sanctuary">
                 </div>
               </div>
             </div>
-            <div class="img-zoom-container rounded-3 shadow-sm cursor-pointer" style="height: 240px;" onclick="openLightbox(3)">
+            <div role="button" tabindex="0" aria-label="View Ocean View Suite photo" class="img-zoom-container rounded-3 shadow-sm cursor-pointer" style="height: 240px;" onclick="openLightbox(3)">
               <img src="images/room-single.jpg" class="w-100 h-100 object-fit-cover" alt="Ocean View Suite">
             </div>
           </div>
@@ -644,21 +641,21 @@
 
         <div class="row g-4">
           <div class="col-md-4">
-            <div class="card border-0 shadow-sm rounded-3 p-4 card-hover-lift cursor-pointer h-100" onclick="openAmenityDetail(1)">
+            <div role="button" tabindex="0" class="card border-0 shadow-sm rounded-3 p-4 card-hover-lift cursor-pointer h-100" onclick="openAmenityDetail(1)">
               <img src="images/amenity-pool.jpg" class="rounded-3 w-100 object-fit-cover mb-3" style="height: 200px;" alt="Pool">
               <h4 class="h5 font-serif fw-bold">An Infinite-edge Pool</h4>
               <p class="small text-muted mb-0">Experience the joy of swimming in our infinity-edge pool with sunset views.</p>
             </div>
           </div>
           <div class="col-md-4">
-            <div class="card border-0 shadow-sm rounded-3 p-4 card-hover-lift cursor-pointer h-100" onclick="openAmenityDetail(2)">
+            <div role="button" tabindex="0" class="card border-0 shadow-sm rounded-3 p-4 card-hover-lift cursor-pointer h-100" onclick="openAmenityDetail(2)">
               <img src="images/amenity-spa.jpg" class="rounded-3 w-100 object-fit-cover mb-3" style="height: 200px;" alt="Spa">
               <h4 class="h5 font-serif fw-bold">An Iconic Spa</h4>
               <p class="small text-muted mb-0">Set forth on an exquisite wellness journey to refresh and rejuvenate.</p>
             </div>
           </div>
           <div class="col-md-4">
-            <div class="card border-0 shadow-sm rounded-3 p-4 card-hover-lift cursor-pointer h-100" onclick="openAmenityDetail(3)">
+            <div role="button" tabindex="0" class="card border-0 shadow-sm rounded-3 p-4 card-hover-lift cursor-pointer h-100" onclick="openAmenityDetail(3)">
               <img src="images/amenity-rooms.jpg" class="rounded-3 w-100 object-fit-cover mb-3" style="height: 200px;" alt="Rooms">
               <h4 class="h5 font-serif fw-bold">Luxurious Rooms</h4>
               <p class="small text-muted mb-0">Crafted with modern features, automated ambient controls, and plush linens.</p>
@@ -804,17 +801,17 @@
         <div class="col-lg-2 col-6">
           <h5 class="h6 font-serif fw-bold text-dark mb-3">Navigation</h5>
           <ul class="list-unstyled">
-            <li class="mb-2"><a class="text-secondary text-decoration-none cursor-pointer" onclick="switchTab('home')">Home</a></li>
-            <li class="mb-2"><a class="text-secondary text-decoration-none cursor-pointer" onclick="switchTab('rooms')">Rooms</a></li>
-            <li class="mb-2"><a class="text-secondary text-decoration-none cursor-pointer" onclick="switchTab('pricing')">Pricing</a></li>
-            <li class="mb-2"><a class="text-secondary text-decoration-none cursor-pointer" onclick="switchTab('amenities')">Amenities</a></li>
-            <li class="mb-2"><a class="text-secondary text-decoration-none cursor-pointer" onclick="switchTab('contact')">Contact</a></li>
+            <li class="mb-2"><a href="#home" class="text-secondary text-decoration-none cursor-pointer" onclick="switchTab('home'); return false;">Home</a></li>
+            <li class="mb-2"><a href="#rooms" class="text-secondary text-decoration-none cursor-pointer" onclick="switchTab('rooms'); return false;">Rooms</a></li>
+            <li class="mb-2"><a href="#pricing" class="text-secondary text-decoration-none cursor-pointer" onclick="switchTab('pricing'); return false;">Pricing</a></li>
+            <li class="mb-2"><a href="#amenities" class="text-secondary text-decoration-none cursor-pointer" onclick="switchTab('amenities'); return false;">Amenities</a></li>
+            <li class="mb-2"><a href="#contact" class="text-secondary text-decoration-none cursor-pointer" onclick="switchTab('contact'); return false;">Contact</a></li>
           </ul>
         </div>
         <div class="col-lg-3 col-6">
           <h5 class="h6 font-serif fw-bold text-dark mb-3">Customer Support</h5>
           <ul class="list-unstyled">
-            <li class="mb-2"><a href="javascript:void(0)" class="text-secondary text-decoration-none cursor-pointer" onclick="openLookupModal()">My Reservation</a></li>
+            <li class="mb-2"><a href="#lookup" class="text-secondary text-decoration-none cursor-pointer" onclick="openLookupModal(); return false;">My Reservation</a></li>
             <li class="mb-2">Guest Support</li>
             <li class="mb-2">FAQs &amp; Policies</li>
             <li class="mb-2"><a href="admin.html" class="text-secondary text-decoration-none fw-semibold">Staff Operations Hub</a></li>

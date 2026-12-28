@@ -1,0 +1,7 @@
+.git/
+supabase/
+database/
+scratch/
+README.md
+.env*
+*.log
