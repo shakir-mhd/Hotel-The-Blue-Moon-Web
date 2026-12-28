@@ -1,18 +1,19 @@
 /**
  * Hotel The Blue Moon - Public Guest Application Logic
- * Pure HTML5, CSS3, Bootstrap 5 & Vanilla JavaScript (ES6) + PHP/MySQL Backend
+ * Pure HTML5, CSS3, Bootstrap 5 & Vanilla JavaScript (ES6) + Supabase Cloud SQL
  */
 
-import { apiRequest, escapeHtml, getColomboTodayISO } from './api.js';
+import { supabaseClient, escapeHtml, getColomboTodayISO } from './supabaseClient.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   if (window.lucide) {
     window.lucide.createIcons();
   }
 
+  // State Management
   const state = {
     activeTab: 'home',
-    billingPeriod: 'night',
+    billingPeriod: 'night', // 'night' or 'day'
     bookingStep: 1,
     selectedRoom: 'single',
     selectedStayType: 'night',
@@ -20,6 +21,7 @@ document.addEventListener('DOMContentLoaded', () => {
     roomsDb: {}
   };
 
+  // Fallback defaults synchronized live on load from `room` + `room_pricing`
   const ROOM_DATA = {
     single: {
       title: "Single Room",
@@ -116,28 +118,49 @@ document.addEventListener('DOMContentLoaded', () => {
     return `Rs. ${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(amount || 0)}`;
   }
 
+  // Sync live rooms & tariffs directly from normalized Supabase tables (`room` + `room_pricing`)
   async function loadLiveRoomTariffs() {
+    if (!supabaseClient) return;
     try {
-      const { ok, data } = await apiRequest('api/public/rooms.php');
-      if (!ok || !data || !data.success || !data.tariffs) return;
+      const [{ data: roomRows, error: roomErr }, { data: pricingRows, error: priceErr }] = await Promise.all([
+        supabaseClient.from('room').select('room_no, room_type, status'),
+        supabaseClient.from('room_pricing').select('room_no, period, price')
+      ]);
 
-      Object.keys(data.tariffs).forEach(type => {
-        const entry = data.tariffs[type];
-        state.roomsDb[type] = entry;
-        if (ROOM_DATA[type]) {
-          if (typeof entry.night === 'number' && entry.night > 0) {
-            ROOM_DATA[type].prices.night = entry.night;
-          }
-          if (typeof entry.day === 'number' && entry.day > 0) {
-            ROOM_DATA[type].prices.day = entry.day;
-          }
+      if (roomErr || priceErr || !roomRows || !pricingRows) {
+        console.warn('Could not sync live tariffs from Supabase:', roomErr || priceErr);
+        return;
+      }
+
+      const typeByRoom = {};
+      roomRows.forEach(r => {
+        typeByRoom[r.room_no] = r.room_type;
+      });
+
+      const synced = {};
+      pricingRows.forEach(p => {
+        const type = typeByRoom[p.room_no];
+        const priceVal = Number(p.price);
+        if (!type || !ROOM_DATA[type] || !Number.isFinite(priceVal) || priceVal <= 0) return;
+        if (!synced[type]) synced[type] = {};
+        if (p.period === 'night' && (!synced[type].night || priceVal < synced[type].night)) {
+          synced[type].night = priceVal;
         }
+        if (p.period === 'day' && (!synced[type].day || priceVal < synced[type].day)) {
+          synced[type].day = priceVal;
+        }
+      });
+
+      Object.keys(synced).forEach(type => {
+        if (synced[type].night) ROOM_DATA[type].prices.night = synced[type].night;
+        if (synced[type].day) ROOM_DATA[type].prices.day = synced[type].day;
+        state.roomsDb[type] = synced[type];
       });
 
       syncTariffDisplays();
       window.setBillingPeriod(state.billingPeriod);
     } catch (err) {
-      console.warn('Could not sync live tariffs from MySQL:', err);
+      console.warn('Room tariff sync error:', err);
     }
   }
 
@@ -180,6 +203,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Navbar Scroll Handler
   const navbar = document.querySelector('.navbar-custom');
   window.addEventListener('scroll', () => {
     if (window.scrollY > 50) {
@@ -189,7 +213,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  window.switchTab = function (tabId, targetRoom = null) {
+  // Tab Navigation Handler
+  window.switchTab = function(tabId, targetRoom = null) {
     state.activeTab = tabId;
 
     document.querySelectorAll('.tab-content-view').forEach(view => {
@@ -220,7 +245,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  window.setBillingPeriod = function (period) {
+  // Pricing Duration Toggle Switcher
+  window.setBillingPeriod = function(period) {
     state.billingPeriod = period === 'day' ? 'day' : 'night';
     const bg = document.getElementById('toggle-bg');
     const btnNight = document.getElementById('btn-period-night');
@@ -258,6 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   };
 
+  // Amenities Expand Details Panel
   const AMENITIES_DETAILS = {
     1: {
       title: "An Infinite-edge Pool",
@@ -279,7 +306,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  window.openAmenityDetail = function (id) {
+  window.openAmenityDetail = function(id) {
     const detail = AMENITIES_DETAILS[id];
     if (!detail) return;
     const panel = document.getElementById('amenity-detail-panel');
@@ -298,10 +325,11 @@ document.addEventListener('DOMContentLoaded', () => {
     panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
-  window.closeAmenityDetail = function () {
+  window.closeAmenityDetail = function() {
     document.getElementById('amenity-detail-panel')?.classList.add('d-none');
   };
 
+  // Gallery Lightbox Modal
   const GALLERY_IMAGES = [
     { src: "images/gallery-1.jpg", alt: "Ocean View Loungers" },
     { src: "images/gallery-2.jpg", alt: "Resort Dining Table Close-up" },
@@ -311,7 +339,7 @@ document.addEventListener('DOMContentLoaded', () => {
     { src: "images/about-spa.jpg", alt: "Seaside Resort View" }
   ];
 
-  window.openLightbox = function (idx) {
+  window.openLightbox = function(idx) {
     state.galleryIdx = idx;
     const modal = document.getElementById('gallery-lightbox');
     const img = document.getElementById('lightbox-img');
@@ -323,23 +351,24 @@ document.addEventListener('DOMContentLoaded', () => {
     modal.classList.add('active');
   };
 
-  window.closeLightbox = function () {
+  window.closeLightbox = function() {
     document.getElementById('gallery-lightbox')?.classList.remove('active');
   };
 
-  window.prevLightbox = function (e) {
+  window.prevLightbox = function(e) {
     if (e) e.stopPropagation();
     state.galleryIdx = (state.galleryIdx === 0) ? GALLERY_IMAGES.length - 1 : state.galleryIdx - 1;
     window.openLightbox(state.galleryIdx);
   };
 
-  window.nextLightbox = function (e) {
+  window.nextLightbox = function(e) {
     if (e) e.stopPropagation();
     state.galleryIdx = (state.galleryIdx === GALLERY_IMAGES.length - 1) ? 0 : state.galleryIdx + 1;
     window.openLightbox(state.galleryIdx);
   };
 
-  window.openBookingModal = function (room = 'single', stayType = null) {
+  // Booking Modal Wizard (Respects active Full Day vs Night toggle)
+  window.openBookingModal = function(room = 'single', stayType = null) {
     const resolvedStayType = stayType || state.billingPeriod || 'night';
     state.selectedRoom = room;
     state.selectedStayType = resolvedStayType;
@@ -360,7 +389,7 @@ document.addEventListener('DOMContentLoaded', () => {
     showBookingStep(1);
   };
 
-  window.closeBookingModal = function () {
+  window.closeBookingModal = function() {
     document.getElementById('booking-modal')?.classList.remove('active');
   };
 
@@ -409,7 +438,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById(id)?.addEventListener('change', updateBookingSummary);
   });
 
-  window.handleBookingNext = async function () {
+  window.handleBookingNext = async function() {
     if (state.bookingStep === 1) {
       const checkIn = document.getElementById('booking-checkin')?.value;
       const checkOut = document.getElementById('booking-checkout')?.value;
@@ -455,53 +484,66 @@ document.addEventListener('DOMContentLoaded', () => {
       const roomType = document.getElementById('booking-room-type')?.value || 'single';
       const stayType = document.getElementById('booking-stay-type')?.value || 'night';
 
-      try {
-        const { ok, data } = await apiRequest('api/public/booking.php', {
-          method: 'POST',
-          body: {
-            name: `${fName} ${lName}`,
-            email,
-            phone,
-            room_type: roomType,
-            check_in: checkIn,
-            check_out: checkOut,
-            period: stayType
-          }
-        });
+      const start = new Date(`${checkIn}T00:00:00`);
+      const end = new Date(`${checkOut}T00:00:00`);
+      const rawDays = Math.ceil((end.getTime() - start.getTime()) / (1000 * 3600 * 24));
+      const units = Math.max(1, stayType === 'day' && rawDays === 0 ? 1 : rawDays);
+      const rate = ROOM_DATA[roomType]?.prices[stayType] || 10000;
+      const total = Math.round(rate * units * 1.18);
 
-        if (!ok || !data || !data.success) {
-          alert("We could not complete your booking online: " + (data?.error || 'Server error'));
+      let generatedRef = '';
+
+      if (supabaseClient) {
+        try {
+          const { data: bookingResult, error } = await supabaseClient.rpc('create_web_booking', {
+            p_name: `${fName} ${lName}`,
+            p_email: email,
+            p_phone: phone,
+            p_room_type: roomType,
+            p_check_in: checkIn,
+            p_check_out: checkOut,
+            p_period: stayType,
+            p_total_price: total
+          });
+
+          if (error || !bookingResult || !bookingResult.success) {
+            alert("We could not complete your booking online: " + (bookingResult?.error || error?.message || 'Database error'));
+            if (confirmBtn) {
+              confirmBtn.disabled = false;
+              confirmBtn.textContent = originalBtnText;
+            }
+            return;
+          }
+
+          generatedRef = bookingResult.booking_reference;
+        } catch (err) {
+          console.error("Booking error:", err);
+          alert("An unexpected error occurred while saving your booking. Please try again.");
           if (confirmBtn) {
             confirmBtn.disabled = false;
             confirmBtn.textContent = originalBtnText;
           }
           return;
         }
-
-        if (confirmBtn) {
-          confirmBtn.disabled = false;
-          confirmBtn.textContent = originalBtnText;
-        }
-
-        document.getElementById('booking-ref-display').textContent = data.booking_reference;
-        showBookingStep(3);
-      } catch (err) {
-        console.error("Booking error:", err);
-        alert("An unexpected error occurred while saving your booking. Please try again.");
-        if (confirmBtn) {
-          confirmBtn.disabled = false;
-          confirmBtn.textContent = originalBtnText;
-        }
       }
+
+      if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = originalBtnText;
+      }
+
+      document.getElementById('booking-ref-display').textContent = generatedRef;
+      showBookingStep(3);
     }
   };
 
-  window.handleBookingBack = function () {
+  window.handleBookingBack = function() {
     if (state.bookingStep > 1) {
       showBookingStep(state.bookingStep - 1);
     }
   };
 
+  // Contact Form Submission Handler
   const contactForm = document.getElementById('contact-form');
   contactForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -521,60 +563,66 @@ document.addEventListener('DOMContentLoaded', () => {
       submitBtn.textContent = "SENDING...";
     }
 
-    try {
-      const { ok, data } = await apiRequest('api/public/contact.php', {
-        method: 'POST',
-        body: { name, email, subject, message }
-      });
+    if (supabaseClient) {
+      try {
+        const { error } = await supabaseClient.from('contact_messages').insert([{
+          name,
+          email,
+          subject,
+          message
+        }]);
 
-      if (!ok || !data?.success) {
-        alert("Could not send your message right now: " + (data?.error || 'Server error'));
+        if (error) {
+          alert("Could not send your message right now: " + error.message);
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "SUBMIT MESSAGE";
+          }
+          return;
+        }
+      } catch (err) {
+        console.error("Contact form error:", err);
+        alert("Failed to submit inquiry. Please try again.");
         if (submitBtn) {
           submitBtn.disabled = false;
           submitBtn.textContent = "SUBMIT MESSAGE";
         }
         return;
       }
-
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "SUBMIT MESSAGE";
-      }
-
-      contactForm.classList.add('d-none');
-      document.getElementById('contact-success-msg')?.classList.remove('d-none');
-    } catch (err) {
-      console.error("Contact form error:", err);
-      alert("Failed to submit inquiry. Please try again.");
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "SUBMIT MESSAGE";
-      }
     }
+
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "SUBMIT MESSAGE";
+    }
+
+    contactForm.classList.add('d-none');
+    document.getElementById('contact-success-msg')?.classList.remove('d-none');
   });
 
-  window.resetContactForm = function () {
+  window.resetContactForm = function() {
     contactForm?.reset();
     contactForm?.classList.remove('d-none');
     document.getElementById('contact-success-msg')?.classList.add('d-none');
   };
 
-  window.openTariffHelpModal = function () {
+  // Tariff Help Modal Handlers
+  window.openTariffHelpModal = function() {
     document.getElementById('tariff-help-modal')?.classList.add('active');
     if (window.lucide) window.lucide.createIcons();
   };
 
-  window.closeTariffHelpModal = function () {
+  window.closeTariffHelpModal = function() {
     document.getElementById('tariff-help-modal')?.classList.remove('active');
   };
 
-  window.handleTariffModalBackdrop = function (e) {
+  window.handleTariffModalBackdrop = function(e) {
     if (e.target.id === 'tariff-help-modal') {
       window.closeTariffHelpModal();
     }
   };
 
-  window.selectRoomFromHelp = function (roomType) {
+  window.selectRoomFromHelp = function(roomType) {
     const roomSelect = document.getElementById('booking-room-type');
     if (roomSelect) {
       roomSelect.value = roomType;
@@ -584,16 +632,17 @@ document.addEventListener('DOMContentLoaded', () => {
     window.closeTariffHelpModal();
   };
 
+  // Guest Reservation Lookup Handlers
   let currentLookupBooking = null;
 
-  window.openLookupModal = function () {
+  window.openLookupModal = function() {
     document.getElementById('lookup-modal')?.classList.add('active');
     document.getElementById('lookup-alert')?.classList.add('d-none');
     document.getElementById('lookup-result-card')?.classList.add('d-none');
     if (window.lucide) window.lucide.createIcons();
   };
 
-  window.closeLookupModal = function () {
+  window.closeLookupModal = function() {
     document.getElementById('lookup-modal')?.classList.remove('active');
   };
 
@@ -616,12 +665,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     try {
-      const { ok, data } = await apiRequest('api/public/lookup.php', {
-        method: 'POST',
-        body: { reference: ref, contact }
+      if (!supabaseClient) throw new Error("Supabase is not initialized.");
+
+      const { data, error } = await supabaseClient.rpc('get_booking_by_reference', {
+        p_reference: ref,
+        p_contact: contact
       });
 
-      if (!ok || !data || !data.found) {
+      if (error || !data || !data.found) {
         if (alertBox) {
           alertBox.textContent = data?.message || "No reservation found matching this reference and contact detail.";
           alertBox.classList.remove('d-none');
@@ -663,7 +714,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  window.printFoundInvoice = function () {
+  // Safe Printable Official Receipt Popup (XSS-protected)
+  window.printFoundInvoice = function() {
     if (!currentLookupBooking) return;
     const b = currentLookupBooking;
     const total = Number(b.invoice_amount) || 0;
