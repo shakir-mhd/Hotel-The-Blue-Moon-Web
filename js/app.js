@@ -741,6 +741,13 @@ document.addEventListener('DOMContentLoaded', () => {
     doc.getElementById('print-receipt-btn')?.addEventListener('click', () => printWin.print());
   };
 
+  document.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof HTMLElement && e.target.matches('[role="button"][tabindex="0"]')) {
+      e.preventDefault();
+      e.target.click();
+    }
+  });
+
   initDateGuards();
   window.setBillingPeriod('night');
   loadLiveRoomTariffs();

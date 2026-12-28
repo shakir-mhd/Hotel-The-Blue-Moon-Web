@@ -47,12 +47,16 @@ try {
         ];
     }, $roomsRaw);
 
-    $pricing = $pdo->query(
-        "SELECT rp.room_no, r.room_type, rp.period, CAST(rp.price AS DOUBLE) AS price
+    $pricingRaw = $pdo->query(
+        "SELECT rp.room_no, r.room_type, rp.period, rp.price
          FROM room_pricing rp
          JOIN room r ON rp.room_no = r.room_no
          ORDER BY rp.room_no, rp.period"
     )->fetchAll();
+    $pricing = array_map(static function (array $p): array {
+        $p['price'] = (float) $p['price'];
+        return $p;
+    }, $pricingRaw);
 
     $countsRow = $pdo->query(
         "SELECT COUNT(*) AS total_rooms,
@@ -88,7 +92,7 @@ try {
         $bookingsRaw = $pdo->query(
             "SELECT b.booking_id, c.name AS guest_name, c.email AS guest_email, c.phone AS guest_phone,
                     b.room_no, r.room_type, b.booking_status, b.check_in_date, b.check_out_date,
-                    b.period, b.created_at, i.invoice_id, CAST(COALESCE(i.amount, 0) AS DOUBLE) AS invoice_amount
+                    b.period, b.created_at, i.invoice_id, COALESCE(i.amount, 0) AS invoice_amount
              FROM booking b
              JOIN customer c ON b.customer_id = c.customer_id
              LEFT JOIN room r ON b.room_no = r.room_no
@@ -116,7 +120,7 @@ try {
         $invRaw = $pdo->query(
             "SELECT i.invoice_id, i.booking_id, c.name AS guest_name, c.email AS guest_email,
                     c.phone AS guest_phone, b.room_no, b.check_in_date, b.check_out_date,
-                    b.period, i.invoice_date, CAST(i.amount AS DOUBLE) AS amount
+                    b.period, i.invoice_date, i.amount
              FROM invoice i
              JOIN booking b ON i.booking_id = b.booking_id
              JOIN customer c ON b.customer_id = c.customer_id
@@ -139,14 +143,21 @@ try {
              LIMIT 30"
         )->fetchAll();
 
-        $payload['staff'] = $pdo->query(
+        $staffRaw = $pdo->query(
             "SELECT e.employee_id, e.name, e.national_id, e.address, e.designation,
                     e.date_of_birth, e.email, e.phone, e.username, e.is_active,
-                    CAST(COALESCE(s.basic_salary, 0) AS DOUBLE) AS basic_salary
+                    COALESCE(s.basic_salary, 0) AS basic_salary
              FROM employee e
              LEFT JOIN salary s ON e.employee_id = s.employee_id
              ORDER BY e.employee_id ASC"
         )->fetchAll();
+
+        $payload['staff'] = array_map(static function (array $emp): array {
+            $emp['employee_id'] = (int) $emp['employee_id'];
+            $emp['is_active'] = (int) $emp['is_active'];
+            $emp['basic_salary'] = (float) $emp['basic_salary'];
+            return $emp;
+        }, $staffRaw);
     }
 
     jsonResponse($payload);
