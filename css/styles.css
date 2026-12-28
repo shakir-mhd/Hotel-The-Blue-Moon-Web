@@ -1,6 +1,6 @@
 /* ==========================================================================
    Hotel The Blue Moon - Design System & Styling
-   Built with Vanilla CSS3 & Bootstrap 5
+   Built with Pure CSS3 & Bootstrap 5
    ========================================================================== */
 
 /* Google Fonts Import */
@@ -40,6 +40,34 @@ h1, h2, h3, h4, h5, h6, .font-serif {
   font-family: var(--font-serif);
 }
 
+.font-sans {
+  font-family: var(--font-sans);
+}
+
+/* Accessible Focus Rings */
+:focus-visible {
+  outline: 3px solid var(--resort-gold-400);
+  outline-offset: 2px;
+}
+
+/* Pure CSS Utilities (Bootstrap-complementing helpers) */
+.text-navy { color: var(--resort-blue-950) !important; }
+.text-white-90 { color: rgba(255, 255, 255, 0.92) !important; }
+.text-white-75 { color: rgba(255, 255, 255, 0.78) !important; }
+.text-warning-subtle { color: var(--resort-gold-200) !important; }
+.table-warning-subtle { background-color: #fffbeb !important; }
+.max-w-md { max-width: 28rem; }
+.max-w-xl { max-width: 36rem; }
+.max-w-2xl { max-width: 42rem; }
+.leading-none { line-height: 1.1; }
+.leading-relaxed { line-height: 1.65; }
+.tracking-widest { letter-spacing: 0.16em; }
+.tracking-wider { letter-spacing: 0.08em; }
+.cursor-pointer { cursor: pointer; }
+.inset-0 { inset: 0; }
+.bg-cover { background-size: cover; }
+.bg-center { background-position: center; }
+
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
@@ -64,7 +92,7 @@ h1, h2, h3, h4, h5, h6, .font-serif {
 }
 
 .navbar-custom.scrolled {
-  background: rgba(12, 26, 48, 0.92) !important;
+  background: rgba(12, 26, 48, 0.94) !important;
   backdrop-filter: blur(12px);
   padding: 0.75rem 0;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
@@ -80,6 +108,7 @@ h1, h2, h3, h4, h5, h6, .font-serif {
   position: relative;
   padding: 0.5rem 0;
   transition: color 0.2s ease;
+  cursor: pointer;
 }
 
 .nav-link-custom:hover, .nav-link-custom.active {
@@ -275,7 +304,7 @@ h1, h2, h3, h4, h5, h6, .font-serif {
 .lightbox-modal {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.95);
+  background: rgba(0, 0, 0, 0.94);
   z-index: 2000;
   display: none;
   align-items: center;
@@ -295,6 +324,7 @@ h1, h2, h3, h4, h5, h6, .font-serif {
   align-items: center;
   justify-content: center;
   padding: 1rem;
+  overflow-y: auto;
 }
 .modal-backdrop-custom.active {
   display: flex;

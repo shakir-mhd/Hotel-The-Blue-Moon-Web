@@ -28,6 +28,25 @@ body.admin-body {
   margin: 0;
 }
 
+.font-serif { font-family: var(--font-serif); }
+.font-sans { font-family: var(--font-sans); }
+.leading-none { line-height: 1.1; }
+.leading-tight { line-height: 1.25; }
+.tracking-wider { letter-spacing: 0.08em; }
+.subtitle-gold {
+  color: var(--resort-gold-500);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  display: block;
+}
+
+:focus-visible {
+  outline: 3px solid var(--resort-gold-400);
+  outline-offset: 2px;
+}
+
 /* Auth Portal */
 .auth-wrapper {
   min-height: 100vh;
