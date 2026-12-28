@@ -284,5 +284,5 @@ npm run build
 - **Developer:** Shakir Mohomed
 - **Contact Email:** shakirvta01@gmail.com
 - **Hotline:** +94 717 224 755
-- **Resort Address:** 2855 Beach Side Rd, Unawatuna, Galle, Southern Province, Sri Lanka
+- **Resort Address:** Sri Lanka
 - **Repository:** [https://github.com/shakir-mhd/Hotel-The-Blue-Moon-Web.git](https://github.com/shakir-mhd/Hotel-The-Blue-Moon-Web.git)
